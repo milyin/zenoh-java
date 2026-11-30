@@ -419,7 +419,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
     fun undeclare(keyExpr: KeyExpr) {
         val zSession = zSession ?: throw sessionClosedException
         val handle = keyExpr.handle
-        if (handle == null || handle.isClosed()) {
+        if (handle == null || handle.isClosed) {
             throw ZError("Attempting to undeclare a non declared key expression.")
         }
         try {
@@ -610,7 +610,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             val enc = options.encoding
             val zPublisher = zSession.declarePublisher(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
-                enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 options.congestionControl.jni,
                 options.priority.jni,
                 options.express,
@@ -744,6 +744,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         val zSession = zSession ?: throw sessionClosedException
         return run {
             val sel = selector.into()
+            val enc = options.encoding
             zSession.get(
                 // `session_get` takes the whole selector by value: the key
                 // expression goes in as an owned handle, and the parameters
@@ -757,7 +758,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
                 options.qos.priority.jni,
                 options.qos.express,
                 options.payload?.into()?.bytes,
-                options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 options.attachment?.into()?.bytes,
                 replyCallbackOf { handler.handle(it) },
                 { handler.onClose() },
@@ -776,6 +777,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         val zSession = zSession ?: throw sessionClosedException
         run {
             val sel = selector.into()
+            val enc = options.encoding
             zSession.get(
                 // `session_get` takes the whole selector by value: the key
                 // expression goes in as an owned handle, and the parameters
@@ -789,7 +791,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
                 options.qos.priority.jni,
                 options.qos.express,
                 options.payload?.into()?.bytes,
-                options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 options.attachment?.into()?.bytes,
                 replyCallbackOf { callback.run(it) },
                 { },
@@ -806,7 +808,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             zSession.put(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
                 payload.into().bytes,
-                enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 putOptions.congestionControl.jni,
                 putOptions.priority.jni,
                 putOptions.express,

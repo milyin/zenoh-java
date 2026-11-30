@@ -41,8 +41,8 @@ enum class Reliability {
 
     internal val jni: io.zenoh.jni.qos.Reliability
         get() = when (this) {
-            BEST_EFFORT -> io.zenoh.jni.qos.Reliability.BEST_EFFORT
-            RELIABLE -> io.zenoh.jni.qos.Reliability.RELIABLE
+            BEST_EFFORT -> io.zenoh.jni.qos.Reliability.BestEffort
+            RELIABLE -> io.zenoh.jni.qos.Reliability.Reliable
         }
 
     companion object {

@@ -23,20 +23,20 @@ package io.zenoh.qos
  * - Lowest priority: 7 ([BACKGROUND])
  */
 enum class Priority(internal val jni: io.zenoh.jni.qos.Priority) {
-    REALTIME(io.zenoh.jni.qos.Priority.REAL_TIME),
-    INTERACTIVE_HIGH(io.zenoh.jni.qos.Priority.INTERACTIVE_HIGH),
-    INTERACTIVE_LOW(io.zenoh.jni.qos.Priority.INTERACTIVE_LOW),
-    DATA_HIGH(io.zenoh.jni.qos.Priority.DATA_HIGH),
-    DATA(io.zenoh.jni.qos.Priority.DATA),
-    DATA_LOW(io.zenoh.jni.qos.Priority.DATA_LOW),
-    BACKGROUND(io.zenoh.jni.qos.Priority.BACKGROUND);
+    REALTIME(io.zenoh.jni.qos.Priority.RealTime),
+    INTERACTIVE_HIGH(io.zenoh.jni.qos.Priority.InteractiveHigh),
+    INTERACTIVE_LOW(io.zenoh.jni.qos.Priority.InteractiveLow),
+    DATA_HIGH(io.zenoh.jni.qos.Priority.DataHigh),
+    DATA(io.zenoh.jni.qos.Priority.Data),
+    DATA_LOW(io.zenoh.jni.qos.Priority.DataLow),
+    BACKGROUND(io.zenoh.jni.qos.Priority.Background);
 
     val value: Int
-        get() = jni.value
+        get() = jni.wireValue
 
     companion object {
         fun fromInt(value: Int) = entries.first { it.value == value }
 
-        internal fun fromJni(jni: io.zenoh.jni.qos.Priority): Priority = fromInt(jni.value)
+        internal fun fromJni(jni: io.zenoh.jni.qos.Priority): Priority = fromInt(jni.wireValue)
     }
 }
