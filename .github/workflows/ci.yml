@@ -130,6 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.pin.outputs.commit }}
+      repository: ${{ steps.pin.outputs.repository }}
       base: ${{ steps.pin.outputs.base }}
       qualifier: ${{ steps.pin.outputs.qualifier }}
       rebuild: ${{ steps.pin.outputs.rebuild }}
@@ -160,7 +161,7 @@ jobs:
       snapshot: true
       # A called workflow runs with the caller's context, so it has to be told
       # whose sources to check out.
-      source-repository: eclipse-zenoh/zenoh-flat-jni
+      source-repository: ${{ needs.flat_jni_pin.outputs.repository }}
       branch: ${{ needs.flat_jni_pin.outputs.commit }}
       version-qualifier: ${{ needs.flat_jni_pin.outputs.qualifier }}
       # It derives the coordinate from its own version.txt; this is what we

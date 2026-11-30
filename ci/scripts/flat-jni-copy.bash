@@ -14,7 +14,7 @@
 # download. Anything missing — no metadata, no POM, no stamp — reads as "not
 # ours" and rebuilds, which is the safe direction.
 #
-# Writes `commit`, `version`, `base`, `qualifier` and `rebuild` to $GITHUB_OUTPUT
+# Writes `commit`, `repository`, `version`, `base`, `qualifier` and `rebuild` to $GITHUB_OUTPUT
 # when running under Actions, and prints them either way. `--self-test` runs the
 # parsers against fixtures and exits.
 #
@@ -50,6 +50,10 @@ readonly artifacts=(
 # stdin so it can be tested without a lockfile.
 pinned_commit() {
     grep -Eom1 'zenoh-flat-jni\.git[^#"]*#[0-9a-f]{40}' | grep -Eo '[0-9a-f]{40}$'
+}
+
+pinned_repository() {
+    sed -nE 's#^source = "git\+https://github\.com/([a-zA-Z0-9_-]+/zenoh-flat-jni)\.git[?#"].*#\1#p' | head -1
 }
 
 # Which timestamped build a snapshot currently resolves to, from that version's
@@ -112,6 +116,8 @@ self_test() {
     # rather than by silently rebuilding on every run.
     got=$(pinned_commit <Cargo.lock)
     [[ $got =~ ^[0-9a-f]{40}$ ]] || { echo "pinned_commit(Cargo.lock): $got" >&2; exit 1; }
+    got=$(pinned_repository <Cargo.lock)
+    [[ $got == */zenoh-flat-jni ]] || { echo "pinned_repository(Cargo.lock): $got" >&2; exit 1; }
 
     got=$(snapshot_value 1.9.0-java-SNAPSHOT <<'EOF'
 <versioning>
@@ -170,7 +176,7 @@ EOF
 }
 
 main() {
-    local version base commit rebuild=false entry artifact stamp
+    local version base commit source_repo rebuild=false entry artifact stamp
     version=$(sed -n 's/^zenohFlatJniVersion=//p' gradle.properties | tr -d '[:space:]')
     [[ $version == *-$qualifier-SNAPSHOT ]] || {
         echo "::error::zenohFlatJniVersion=$version is not a -$qualifier-SNAPSHOT copy;" \
@@ -182,6 +188,8 @@ main() {
     # otherwise publish 1.10.0-java-SNAPSHOT while we still resolve this.
     base=${version%-$qualifier-SNAPSHOT}
     commit=$(pinned_commit <Cargo.lock)
+    source_repo=$(pinned_repository <Cargo.lock)
+    [[ -n $source_repo ]] || { echo "::error::Cargo.lock has no zenoh-flat-jni GitHub source" >&2; exit 1; }
 
     for entry in "${artifacts[@]}"; do
         artifact=${entry%:*}
@@ -194,10 +202,11 @@ main() {
         fi
     done
 
-    echo "commit=$commit base=$base rebuild=$rebuild"
+    echo "commit=$commit repository=$source_repo base=$base rebuild=$rebuild"
     if [[ -n ${GITHUB_OUTPUT:-} ]]; then
         {
             echo "commit=$commit"
+            echo "repository=$source_repo"
             echo "version=$version"
             echo "base=$base"
             echo "qualifier=$qualifier"

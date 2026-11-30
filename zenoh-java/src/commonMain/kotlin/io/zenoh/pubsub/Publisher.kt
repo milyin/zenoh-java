@@ -141,7 +141,7 @@ class Publisher internal constructor(
         // schema) for a value-only (predefined) encoding.
         p.put(
             payload.into().bytes,
-            encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+            encoding != null, encoding.jniSel, encoding.jniId ?: 0, encoding.jniSchema, encoding.jniHandle,
             attachment?.into()?.bytes,
             throwZError0, throwZError,
         )

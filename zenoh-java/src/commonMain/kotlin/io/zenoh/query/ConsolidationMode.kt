@@ -38,8 +38,8 @@ enum class ConsolidationMode {
 }
 
 internal fun ConsolidationMode.toFlat(): io.zenoh.jni.query.ConsolidationMode = when (this) {
-    ConsolidationMode.AUTO -> io.zenoh.jni.query.ConsolidationMode.AUTO
-    ConsolidationMode.NONE -> io.zenoh.jni.query.ConsolidationMode.NONE
-    ConsolidationMode.MONOTONIC -> io.zenoh.jni.query.ConsolidationMode.MONOTONIC
-    ConsolidationMode.LATEST -> io.zenoh.jni.query.ConsolidationMode.LATEST
+    ConsolidationMode.AUTO -> io.zenoh.jni.query.ConsolidationMode.Auto
+    ConsolidationMode.NONE -> io.zenoh.jni.query.ConsolidationMode.None
+    ConsolidationMode.MONOTONIC -> io.zenoh.jni.query.ConsolidationMode.Monotonic
+    ConsolidationMode.LATEST -> io.zenoh.jni.query.ConsolidationMode.Latest
 }
