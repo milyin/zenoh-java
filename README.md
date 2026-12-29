@@ -124,9 +124,7 @@ This repository ships a [Gradle wrapper](https://docs.gradle.org/current/usergui
 
 Use `./gradlew` on Unix/macOS/Linux (or `gradlew.bat` on Windows) in place of `gradle` for all commands listed below.
 
-The native libraries are not built here — they arrive inside the
-`org.eclipse.zenoh:zenoh-flat-jni` dependency, so no Rust toolchain is needed.
-Building against that repository's source instead does need one — see below.
+For this development branch, [build the matching native library from source](#where-the-native-library-comes-from).
 Releasing is documented in [PUBLISHING.md](PUBLISHING.md).
 
 ## Where the native library comes from
@@ -241,25 +239,12 @@ In order to build it, run:
 
 ## Running the tests
 
-To run the tests, run:
+Run the JVM suite with either [source option](#where-the-native-library-comes-from).
 
 ```bash
-./gradlew jvmTest
+./gradlew jvmTest -PuseLocalJni=true -Prelease=true                # pinned JNI
+./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni -Prelease=true   # your own checkout
 ```
-
-This runs the tests against the JVM target. Nothing native is compiled: the
-libraries come from the `zenoh-flat-jni` dependency. The two source options from
-[Where the native library comes from](#where-the-native-library-comes-from)
-apply here as well, and both do compile it, so both need a Rust toolchain (see
-[rustup.rs](https://rustup.rs)):
-
-```bash
-./gradlew jvmTest -PuseLocalJni=true                    # the pinned commit — what CI runs
-./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni       # your own checkout
-```
-
-Use the second when you are changing both repositories together — the first
-tests the commit `Cargo.lock` pins, not your working tree.
 
 ## Logging
 
