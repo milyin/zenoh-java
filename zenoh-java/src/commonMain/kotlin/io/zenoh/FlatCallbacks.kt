@@ -93,21 +93,21 @@ internal fun replyCallbackOf(f: (Reply) -> Unit): io.zenoh.jni.query.ReplyCallba
             val replierId = replier?.let { EntityGlobalId(ZenohId(it.zid), it.eid.toUInt()) }
             require(hasSample == isOk && hasError != isOk) { "Inconsistent reply arms" }
             if (isOk) {
-                errorPayload?.close()
                 Reply.Success(
                     replierId,
                     Sample.fromParts(key!!, payload!!, id!!, schema, kind!!.wireValue, timestamp,
                         express!!, priority!!.wireValue, congestion!!.wireValue, attachment,
                         reliability!!.wireValue, sourceInfo)
-                )
+                ).also { errorPayload?.close() }
             } else {
-                payload?.close()
-                attachment?.close()
                 Reply.Error(
                     replierId,
                     ZBytes.fromHandle(errorPayload!!),
                     errorId?.let { Encoding(it, errorSchema?.toString(Charsets.UTF_8)) } ?: Encoding.defaultEncoding()
-                )
+                ).also {
+                    payload?.close()
+                    attachment?.close()
+                }
             }
         })
     }

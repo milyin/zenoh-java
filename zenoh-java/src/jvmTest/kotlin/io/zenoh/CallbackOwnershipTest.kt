@@ -16,10 +16,14 @@ package io.zenoh
 
 import io.zenoh.bytes.ZBytes
 import io.zenoh.exceptions.ZError
+import io.zenoh.exceptions.throwZError
+import io.zenoh.jni.query.QueryCallback
 import io.zenoh.keyexpr.KeyExpr
+import io.zenoh.query.GetOptions
 import io.zenoh.query.Reply
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class CallbackOwnershipTest {
@@ -29,11 +33,16 @@ class CallbackOwnershipTest {
         val attachment = ZBytes.from("inactive").toZZBytes()
         val error = ZBytes.from("retained").toZZBytes()
         lateinit var retained: ZBytes
-        val callback = replyCallbackOf { retained = (it as Reply.Error).error }
+        val callback = replyCallbackOf {
+            retained = (it as Reply.Error).error
+            throw IllegalStateException("after handoff")
+        }
 
         // Supply real owners even in the slots normally left null by JNI.
-        callback.run(null, false, false, null, payload, null, null, null, null, null,
-            null, null, attachment, null, null, true, error, 0, null)
+        assertThrows(IllegalStateException::class.java) {
+            callback.run(null, false, false, null, payload, null, null, null, null, null,
+                null, null, attachment, null, null, true, error, 0, null)
+        }
         assertTrue(payload.isClosed)
         assertTrue(attachment.isClosed)
         assertFalse(error.isClosed)
@@ -56,6 +65,34 @@ class CallbackOwnershipTest {
         assertTrue(payload.isClosed)
         assertTrue(attachment.isClosed)
         assertTrue(error.isClosed)
+    }
+
+    @Test
+    fun failedQueryAssemblyReleasesTheRequestAndFinishesTheGet() {
+        val key = KeyExpr.tryFrom("test/java/handoff")
+        val adapter = queryCallbackOf { fail("unexpected handoff") }
+        val checks = LinkedBlockingQueue<Result<Unit>>()
+        val callback = QueryCallback { name, params, payload, _, _, schema, attachment, policy, owner ->
+            // Force a missing ID after native delivery. Report failures back
+            // to JUnit because a native worker can clear callback exceptions.
+            checks.add(runCatching {
+                assertThrows(IllegalArgumentException::class.java) {
+                    adapter.run(name, params, payload, true, null, schema, attachment, policy, owner)
+                }
+                assertTrue(owner.isClosed)
+                assertTrue(requireNotNull(payload).isClosed)
+                assertTrue(requireNotNull(attachment).isClosed)
+            })
+        }
+        val config = Config.fromJson5("{listen:{endpoints:[]},scouting:{multicast:{enabled:false}}}")
+        Zenoh.open(config).use { session ->
+            session.zSession!!.declareQueryable(key.toString(), true, callback, {}, onError = throwZError).use {
+                val options = GetOptions(payload = ZBytes.from("data"), attachment = ZBytes.from("meta"))
+                val replies = session.get(key, options)
+                requireNotNull(checks.poll(5, TimeUnit.SECONDS)).getOrThrow()
+                assertTrue(requireNotNull(replies.poll(5, TimeUnit.SECONDS)).isEmpty)
+            }
+        }
     }
 
     @Test
