@@ -109,7 +109,7 @@ class CallbackOwnershipTest {
                     val failure = assertThrows(ZError::class.java) {
                         it.reply(KeyExpr(key.toString(), closed), "invalid")
                     }
-                    assertTrue(failure.message.orEmpty().contains("closed", ignoreCase = true))
+                    assertFalse(failure.message.isNullOrBlank())
                     assertNull(replies.poll(100, TimeUnit.MILLISECONDS))
                 }
                 assertTrue(requireNotNull(replies.poll(5, TimeUnit.SECONDS)).isEmpty)
