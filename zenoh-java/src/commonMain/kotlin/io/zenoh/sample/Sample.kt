@@ -88,11 +88,11 @@ data class Sample(
             // that is not valid UTF-8 decodes lossily rather than throwing on
             // a received message.
             Encoding(encId, encSchema?.toString(Charsets.UTF_8)),
-            io.zenoh.jni.sample.SampleKind.fromInt(kindInt).toPublic(),
+            io.zenoh.jni.sample.SampleKind.fromWire(kindInt).toPublic(),
             timestamp?.let { Timestamp.fromJni(it) },
             QoS(
-                CongestionControl.fromJni(io.zenoh.jni.qos.CongestionControl.fromInt(ccInt)),
-                Priority.fromJni(io.zenoh.jni.qos.Priority.fromInt(prioInt)),
+                CongestionControl.fromJni(io.zenoh.jni.qos.CongestionControl.fromWire(ccInt)),
+                Priority.fromJni(io.zenoh.jni.qos.Priority.fromWire(prioInt)),
                 express
             ),
             attachH?.let { ZBytes.fromHandle(it) }

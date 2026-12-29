@@ -85,7 +85,7 @@ class AdvancedPublisher internal constructor(
     private fun performPut(payload: IntoZBytes, encoding: Encoding?, attachment: IntoZBytes?) {
         publisher.put(
             payload.into().bytes,
-            encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+            encoding != null, encoding.jniSel, encoding.jniId ?: 0, encoding.jniSchema, encoding.jniHandle,
             attachment?.into()?.bytes,
             throwZError0, throwZError
         )
@@ -139,7 +139,7 @@ class AdvancedPublisher internal constructor(
         )
     }
 
-    fun isValid(): Boolean = !publisher.isClosed()
+    fun isValid(): Boolean = !publisher.isClosed
     override fun undeclare() = declaration.undeclare()
     override fun close() = undeclare()
 }

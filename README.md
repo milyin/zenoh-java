@@ -124,43 +124,31 @@ This repository ships a [Gradle wrapper](https://docs.gradle.org/current/usergui
 
 Use `./gradlew` on Unix/macOS/Linux (or `gradlew.bat` on Windows) in place of `gradle` for all commands listed below.
 
-The native libraries are not built here — they arrive inside the
-`org.eclipse.zenoh:zenoh-flat-jni` dependency, so no Rust toolchain is needed.
-Building against that repository's source instead does need one — see below.
+For this development branch, [build the matching native library from source](#where-the-native-library-comes-from).
 Releasing is documented in [PUBLISHING.md](PUBLISHING.md).
 
 ## Where the native library comes from
 
-Three ways to build. Pick by what you are doing:
-
-| I want to… | build with | Rust needed |
-| --- | --- | --- |
-| just build or use the SDK | `./gradlew build` | no |
-| build the bindings from source too | `./gradlew build -PuseLocalJni=true` | yes |
-| build against my own checkout | `./gradlew build -PlocalJniDir=../zenoh-flat-jni` | yes |
-
-**The default** downloads `org.eclipse.zenoh:zenoh-flat-jni` with the native
-library already inside it. Nothing is compiled from Rust and no toolchain is
-needed. On `main` that is `1.9.0-java-SNAPSHOT`, published from this repository
-alongside the SDK snapshot ([CI.md](CI.md#what-publishing-uses)); a release
-names a zenoh-flat-jni release on Maven Central. Either way it is one coordinate
-in `gradle.properties`, and if it has not been published yet the other two rows
-build without it.
-
-**`-PuseLocalJni=true`** builds the bindings from source, as `Cargo.toml`
-says — the usual Rust arrangement, and the one CI uses. A `git` dependency there
-means the exact commit recorded in `Cargo.lock` (resolved on the spot if there is
-no lockfile yet); a `path` means that directory. So
+For the development bindings in this fork, use Rust 1.100.1 and run
 
 ```bash
-./gradlew jvmTest -PuseLocalJni=true
+./gradlew jvmTest -PuseLocalJni=true -Prelease=true
 ```
 
-reproduces a CI run exactly. See [CI.md](CI.md) for how that commit is chosen and
-kept current.
+Gradle fetches [the fork's JNI source](https://github.com/milyin/zenoh-flat-jni)
+at the revision in [Cargo.lock](Cargo.lock). This selects the generated Kotlin
+wrappers and their matching native library together. The release flag selects
+the optimized native build. See [CI.md](CI.md#the-pin) for pin updates.
 
-**`-PlocalJniDir=<path>`** points straight at a checkout, no `Cargo.toml` involved.
-Use it to try a branch or a scratch copy without editing anything.
+To use your own checkout, check out that same revision and run
+`./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni -Prelease=true`.
+This overrides the pin and uses the directory as it stands.
+
+With neither option, Gradle requests the Maven dependency
+`org.eclipse.zenoh:zenoh-flat-jni:1.10.2-java-SNAPSHOT` from
+[gradle.properties](gradle.properties). This fork has not published the new
+bindings there. An older snapshot lacks the new callback signatures and
+cannot compile this branch.
 
 Both source options need a Rust toolchain ([rustup.rs](https://rustup.rs));
 Gradle drives cargo for you. To work further down the stack — on `zenoh-flat` or
@@ -251,25 +239,12 @@ In order to build it, run:
 
 ## Running the tests
 
-To run the tests, run:
+Run the JVM suite with either [source option](#where-the-native-library-comes-from).
 
 ```bash
-./gradlew jvmTest
+./gradlew jvmTest -PuseLocalJni=true -Prelease=true                # pinned JNI
+./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni -Prelease=true   # your own checkout
 ```
-
-This runs the tests against the JVM target. Nothing native is compiled: the
-libraries come from the `zenoh-flat-jni` dependency. The two source options from
-[Where the native library comes from](#where-the-native-library-comes-from)
-apply here as well, and both do compile it, so both need a Rust toolchain (see
-[rustup.rs](https://rustup.rs)):
-
-```bash
-./gradlew jvmTest -PuseLocalJni=true                    # the pinned commit — what CI runs
-./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni       # your own checkout
-```
-
-Use the second when you are changing both repositories together — the first
-tests the commit `Cargo.lock` pins, not your working tree.
 
 ## Logging
 

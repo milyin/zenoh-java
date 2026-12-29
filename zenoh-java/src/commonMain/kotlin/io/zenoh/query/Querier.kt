@@ -148,10 +148,11 @@ class Querier internal constructor(val keyExpr: KeyExpr, val qos: QoS, private v
 
     private fun resolveGetWithCallback(callback: Callback<Reply>, options: GetOptions) {
         val q = zQuerier ?: throw ZError("Querier is not valid.")
+        val enc = options.encoding
         q.get(
             options.parameters?.toString(),
             options.payload?.into()?.bytes,
-            options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
+            enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
             options.attachment?.into()?.bytes,
             replyCallbackOf { callback.run(it) },
             { },
@@ -161,10 +162,11 @@ class Querier internal constructor(val keyExpr: KeyExpr, val qos: QoS, private v
 
     private fun <R> resolveGetWithHandler(handler: Handler<Reply, R>, options: GetOptions): R {
         val q = zQuerier ?: throw ZError("Querier is not valid.")
+        val enc = options.encoding
         q.get(
             options.parameters?.toString(),
             options.payload?.into()?.bytes,
-            options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
+            enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
             options.attachment?.into()?.bytes,
             replyCallbackOf { handler.handle(it) },
             { handler.onClose() },

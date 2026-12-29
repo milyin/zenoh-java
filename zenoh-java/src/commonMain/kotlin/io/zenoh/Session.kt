@@ -206,7 +206,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         val cache = options.cacheConfig?.toJni()
         val handle = session.declareAdvancedPublisher(
             keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
-            encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+            true, encoding.jniSel, encoding.jniId ?: 0, encoding.jniSchema, encoding.jniHandle,
             qos.congestionControl.jni, qos.priority.jni, qos.express, options.reliability.jni,
             detection, options.publisherDetection, cache, throwZError0, throwZError
         )
@@ -519,7 +519,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
     fun undeclare(keyExpr: KeyExpr) {
         val zSession = zSession ?: throw sessionClosedException
         val handle = keyExpr.handle
-        if (handle == null || handle.isClosed()) {
+        if (handle == null || handle.isClosed) {
             throw ZError("Attempting to undeclare a non declared key expression.")
         }
         try {
@@ -710,7 +710,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             val enc = options.encoding
             val zPublisher = zSession.declarePublisher(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
-                enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle,
+                true, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 options.congestionControl.jni,
                 options.priority.jni,
                 options.express,
@@ -857,30 +857,8 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         handler: Handler<Reply, R>,
         options: GetOptions
     ): R {
-        val zSession = zSession ?: throw sessionClosedException
-        return run {
-            val sel = selector.into()
-            zSession.get(
-                // `session_get` takes the whole selector by value: the key
-                // expression goes in as an owned handle, and the parameters
-                // ride along inside it rather than as a separate argument.
-                JniSelector(sel.keyExpr.intoJniHandle(), sel.parameters?.toString() ?: ""),
-                options.timeout.toMillis(),
-                options.target.toFlat(),
-                options.consolidation.toFlat(),
-                options.acceptReplies.toFlat(),
-                options.qos.congestionControl.jni,
-                options.qos.priority.jni,
-                options.qos.express,
-                options.payload?.into()?.bytes,
-                options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
-                options.attachment?.into()?.bytes,
-                replyCallbackOf { handler.handle(it) },
-                { handler.onClose() },
-                throwZError0, throwZError
-            )
-            handler.receiver()
-        }
+        sendGet(selector, options, replyCallbackOf(handler::handle), handler::onClose)
+        return handler.receiver()
     }
 
     @Throws(ZError::class)
@@ -889,14 +867,23 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         callback: Callback<Reply>,
         options: GetOptions
     ) {
+        sendGet(selector, options, replyCallbackOf(callback::run), {})
+    }
+
+    private fun sendGet(
+        selector: IntoSelector,
+        options: GetOptions,
+        onReply: io.zenoh.jni.query.ReplyCallback,
+        onClose: VoidCallback
+    ) {
         val zSession = zSession ?: throw sessionClosedException
-        run {
-            val sel = selector.into()
+        val sel = selector.into()
+        val enc = options.encoding
+        // The selector consumes a fresh key or a clone. If argument conversion
+        // fails before JNI takes it, use still releases the temporary.
+        sel.keyExpr.intoJniHandle().use { key ->
             zSession.get(
-                // `session_get` takes the whole selector by value: the key
-                // expression goes in as an owned handle, and the parameters
-                // ride along inside it rather than as a separate argument.
-                JniSelector(sel.keyExpr.intoJniHandle(), sel.parameters?.toString() ?: ""),
+                JniSelector(key, sel.parameters?.toString() ?: ""),
                 options.timeout.toMillis(),
                 options.target.toFlat(),
                 options.consolidation.toFlat(),
@@ -905,10 +892,10 @@ class Session private constructor(private val config: Config) : AutoCloseable {
                 options.qos.priority.jni,
                 options.qos.express,
                 options.payload?.into()?.bytes,
-                options.encoding.jniSel, options.encoding.jniId, options.encoding.jniSchema, options.encoding.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 options.attachment?.into()?.bytes,
-                replyCallbackOf { callback.run(it) },
-                { },
+                onReply,
+                onClose,
                 throwZError0, throwZError
             )
         }
@@ -922,7 +909,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             zSession.put(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
                 payload.into().bytes,
-                enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle,
+                enc != null, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
                 putOptions.congestionControl.jni,
                 putOptions.priority.jni,
                 putOptions.express,

@@ -88,10 +88,11 @@ class QueryParametersTest {
             null,                           // priority
             null,                           // express
             null,                           // payload
-            -1,                             // encodingSel (absent)
-            null,                           // encoding00
-            null,                           // encoding01
-            null,                           // encoding1
+            false,                          // encodingPresent
+            0,                              // encodingSomeVariant (unused)
+            0,                              // encodingSomeVariant0Id (unused)
+            null,                           // encodingSomeVariant0Schema
+            null,                           // encodingSomeVariant1
             null,                           // attachment
             replyCallbackOf { reply = it },
             {},                             // onClose
