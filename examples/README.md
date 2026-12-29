@@ -4,23 +4,37 @@
 
 ## Start instructions
 
-For running the examples, there are two approaches. Either you run the gradle example task with the syntax `gradle <example> --args="<arguments>"` or you can build fat JARs the examples through the task `gradle buildExamples`.
-
-While both are valid, in this document we'll follow the second approach; when running `gradle buildExamples`, all the JARs will be located under `/examples/build/libs`, which can later be executed
+Run these commands from the repository root with JDK 11, Git and Rust 1.100.1.
+Use the Gradle wrapper to build all the standalone example JARs:
 
 ```bash
-java -jar <Example>.jar <arguments>
+./gradlew buildExamples -PuseLocalJni=true -Prelease=true
 ```
 
-for instance
+Gradle fetches the JNI revision pinned in [Cargo.lock](../Cargo.lock) and
+builds the matching bindings and optimized native library. The default Maven
+snapshot has an older query callback and cannot compile this fork. To use
+[an existing JNI checkout](../README.md#where-the-native-library-comes-from)
+at the same revision, replace `-PuseLocalJni=true` with
+`-PlocalJniDir=../zenoh-flat-jni`.
+
+You can also run a single example directly. Pass its options with `--args`:
 
 ```bash
+./gradlew ZPub -PuseLocalJni=true -Prelease=true --args="-h"
+```
+
+The remaining examples use the JARs from `buildExamples`. Change to their
+directory and check the publisher help:
+
+```bash
+cd examples/build/libs
 java -jar ZPub.jar -h
 ```
 
-will return
+Both help commands print the publisher options:
 
-```bash
+```text
 Usage: ZPub [-hV] [--no-multicast-scouting] [-a=<attachment>] [-c=<configFile>]
             [-k=<key>] [-m=<mode>] [-v=<value>] [-e=<connect>[,
             <connect>...]]... [-l=<listen>[,<listen>...]]...
