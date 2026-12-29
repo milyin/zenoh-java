@@ -20,6 +20,7 @@ import io.zenoh.bytes.ZBytes
 import io.zenoh.config.EntityGlobalId
 import io.zenoh.config.WhatAmI
 import io.zenoh.config.ZenohId
+import io.zenoh.jni.bytes.ZBytes as JniBytes
 import io.zenoh.pubsub.MatchingStatus
 import io.zenoh.pubsub.Miss
 import io.zenoh.query.Query
@@ -35,15 +36,33 @@ import io.zenoh.scouting.Hello
  * SDK object graph is built from them via [Sample.fromParts] /
  * [Query.fromParts] / the [Hello] constructor. A `Query` additionally delivers
  * its owned handle as the final leaf so the [Query] can reply. A `Reply` is a
- * sum type decomposed as a product: both arms' leaves are always in the
- * signature and the not-taken arm's are null — `isOk` discriminates.
+ * sum type decomposed as a product: both arms' leaves and their presence
+ * flags are always in the signature, and `isOk` selects the active arm.
  */
 
-internal fun sampleCallbackOf(
-    f: (Sample) -> Unit
-): io.zenoh.jni.sample.SampleCallback =
-    io.zenoh.jni.sample.SampleCallback { keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo ->
-        f(Sample.fromParts(keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo))
+// The SDK takes ownership only after construction succeeds. Keep the user
+// callback outside this scope: it may retain the value even if it throws.
+private inline fun <T> assemble(
+    payload: JniBytes?,
+    attachment: JniBytes?,
+    extra: AutoCloseable? = null,
+    build: () -> T
+): T = try {
+    build()
+} catch (failure: Throwable) {
+    payload?.close()
+    attachment?.close()
+    extra?.close()
+    throw failure
+}
+
+internal fun sampleCallbackOf(f: (Sample) -> Unit): io.zenoh.jni.sample.SampleCallback =
+    io.zenoh.jni.sample.SampleCallback { key, payload, id, schema, kind, timestamp, express,
+                                        priority, congestion, attachment, reliability, sourceInfo ->
+        f(assemble(payload, attachment) {
+            Sample.fromParts(key, payload, id, schema, kind.wireValue, timestamp, express,
+                priority.wireValue, congestion.wireValue, attachment, reliability.wireValue, sourceInfo)
+        })
     }
 
 @OptIn(Unstable::class)
@@ -56,60 +75,46 @@ internal fun sampleMissCallbackOf(f: (Miss) -> Unit): io.zenoh.jni.pubsub.MissCa
         f(Miss(EntityGlobalId(ZenohId(miss.source.zid), miss.source.eid.toUInt()), miss.nb))
     }
 
-internal fun queryCallbackOf(
-    f: (Query) -> Unit
-): io.zenoh.jni.query.QueryCallback =
-    io.zenoh.jni.query.QueryCallback { keStr, parameters, payloadH, encId, encSchema, attachH, acceptsReplies, zq ->
-        // The decomposed leaves — including the key-expr string and
-        // the owned `zq` query handle — are folded into the SDK [Query]. Unlike
-        // the decomposed read-only types (Sample/Hello), the query OWNS `zq` and
-        // is NOT closed here: it may be retained beyond this callback (e.g. put
-        // on a channel by a queue handler) and replied to later. The native query
-        // is dropped when it is replied to (see [Query.reply]) or when [Query] is
-        // closed — that drop is what finalizes the querier's get.
-        val query = try {
-            Query.fromParts(keStr, parameters, payloadH, encId, encSchema, attachH, acceptsReplies, zq)
-        } catch (t: Throwable) {
-            // Defense in depth: the leaves carry remote (attacker-controlled)
-            // data, and fromParts must be total on it — but if decomposition
-            // ever throws, free the owned native leaves (payload/attachment
-            // have no GC backstop) and finalize the query so the remote get
-            // completes, instead of leaking them. The rethrown exception is
-            // swallowed by the native callback bridge, by design.
-            payloadH?.close()
-            attachH?.close()
-            zq.close()
-            throw t
-        }
-        f(query)
+internal fun queryCallbackOf(f: (Query) -> Unit): io.zenoh.jni.query.QueryCallback =
+    io.zenoh.jni.query.QueryCallback { key, params, payload, hasEncoding, id, schema, attachment, replies, query ->
+        // The query may be queued. Only a successful reply or explicit close
+        // should drop it and finalize the remote get. ID zero is zenoh/bytes.
+        f(assemble(payload, attachment, query) {
+            Query.fromParts(key, params, payload, if (hasEncoding) requireNotNull(id) else null,
+                schema, attachment, replies.wireValue, query)
+        })
     }
 
-internal fun replyCallbackOf(
-    f: (Reply) -> Unit
-): io.zenoh.jni.query.ReplyCallback =
-    io.zenoh.jni.query.ReplyCallback { replier, isOk, keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo, errPayloadH, errEncId, errEncSchema ->
-        // The replier's id arrives as one whole `EntityGlobalId` value rather
-        // than as a (zid, eid) pair, so its optionality is the value's own.
-        val replierId = replier?.let { EntityGlobalId(ZenohId(it.zid), it.eid.toUInt()) }
-        f(
+internal fun replyCallbackOf(f: (Reply) -> Unit): io.zenoh.jni.query.ReplyCallback =
+    io.zenoh.jni.query.ReplyCallback { replier, isOk, hasSample, key, payload, id, schema, kind,
+                                      timestamp, express, priority, congestion, attachment, reliability,
+                                      sourceInfo, hasError, errorPayload, errorId, errorSchema ->
+        f(assemble(payload, attachment, errorPayload) {
+            val replierId = replier?.let { EntityGlobalId(ZenohId(it.zid), it.eid.toUInt()) }
+            require(hasSample == isOk && hasError != isOk) { "Inconsistent reply arms" }
             if (isOk) {
+                errorPayload?.close()
                 Reply.Success(
                     replierId,
-                    Sample.fromParts(keStr!!, payloadH!!, encId!!, encSchema, kindInt!!, timestamp, express!!, prioInt!!, ccInt!!, attachH, reliabilityInt!!, sourceInfo)
+                    Sample.fromParts(key!!, payload!!, id!!, schema, kind!!.wireValue, timestamp,
+                        express!!, priority!!.wireValue, congestion!!.wireValue, attachment,
+                        reliability!!.wireValue, sourceInfo)
                 )
             } else {
+                payload?.close()
+                attachment?.close()
                 Reply.Error(
                     replierId,
-                    ZBytes.fromHandle(errPayloadH!!),
-                    errEncId?.let { Encoding(it, errEncSchema?.toString(Charsets.UTF_8)) } ?: Encoding.defaultEncoding()
+                    ZBytes.fromHandle(errorPayload!!),
+                    errorId?.let { Encoding(it, errorSchema?.toString(Charsets.UTF_8)) } ?: Encoding.defaultEncoding()
                 )
             }
-        )
+        })
     }
 
 internal fun helloCallbackOf(
     f: (Hello) -> Unit
 ): io.zenoh.jni.scouting.HelloCallback =
-    io.zenoh.jni.scouting.HelloCallback { whatamiInt, zid, locators ->
-        f(Hello(WhatAmI.fromJni(io.zenoh.jni.config.WhatAmI.fromInt(whatamiInt)), ZenohId(zid), locators))
+    io.zenoh.jni.scouting.HelloCallback { whatAmI, zid, locators ->
+        f(Hello(WhatAmI.fromJni(whatAmI), ZenohId(zid), locators))
     }

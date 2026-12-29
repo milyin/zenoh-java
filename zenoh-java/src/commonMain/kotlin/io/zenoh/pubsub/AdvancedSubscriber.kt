@@ -150,7 +150,7 @@ sealed class AdvancedSubscriber(
         return declaration.track(detector)
     }
 
-    fun isValid(): Boolean = !subscriber.isClosed()
+    fun isValid(): Boolean = !subscriber.isClosed
     override fun undeclare() = declaration.undeclare()
     override fun close() = undeclare()
 }

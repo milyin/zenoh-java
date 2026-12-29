@@ -34,7 +34,7 @@ data class MatchingStatus(val matching: Boolean) : ZenohType
 /** A listener for changes in an [AdvancedPublisher]'s matching status. */
 @Unstable
 sealed class MatchingListener(private val listener: JniMatchingListener) : SessionDeclaration, AutoCloseable {
-    fun isValid(): Boolean = !listener.isClosed()
+    fun isValid(): Boolean = !listener.isClosed
     override fun undeclare() = listener.close()
     override fun close() = undeclare()
 }
@@ -52,7 +52,7 @@ class HandlerMatchingListener<R> internal constructor(
 /** A listener for [Miss] events from publishers that enabled sample miss detection. */
 @Unstable
 sealed class SampleMissListener(private val listener: JniSampleMissListener) : SessionDeclaration, AutoCloseable {
-    fun isValid(): Boolean = !listener.isClosed()
+    fun isValid(): Boolean = !listener.isClosed
     override fun undeclare() = listener.close()
     override fun close() = undeclare()
 }
@@ -74,8 +74,8 @@ internal class AdvancedDeclaration(private val owner: NativeHandle) : SessionDec
 
     fun <T : NativeHandle> track(handle: T): T {
         synchronized(handles) {
-            if (!owner.isClosed()) {
-                handles.removeAll { it.isClosed() }
+            if (!owner.isClosed) {
+                handles.removeAll { it.isClosed }
                 handles.add(handle)
                 return handle
             }

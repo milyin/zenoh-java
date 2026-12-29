@@ -96,7 +96,7 @@ sealed class Scout (
             callback: Callback<Hello>,
             onClose: () -> Unit,
         ): io.zenoh.jni.scouting.Scout {
-            val bitfield = whatAmI.map { it.jni.value }.reduce { acc, v -> acc or v }
+            val bitfield = whatAmI.map { it.jni.wireValue }.reduce { acc, v -> acc or v }
             val helloCallback = io.zenoh.helloCallbackOf { callback.run(it) }
             val onCloseCallback = { onClose() }
             return io.zenoh.jni.scouting.scout(bitfield, config?.zConfig, helloCallback, onCloseCallback, throwZError0, throwZError)

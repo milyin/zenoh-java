@@ -35,6 +35,10 @@ import io.zenoh.keyexpr.jniHandle
  *
  * A Query is generated within the context of a [Queryable], when receiving a [Query] request.
  *
+ * A successful reply closes the query. A failed reply throws [ZError] and
+ * leaves it open. Use Java try-with-resources to finish the remote get even
+ * when replying fails.
+ *
  * @property keyExpr The key expression to which the query is associated.
  * @property selector The selector
  * @property payload Optional payload in case the received query was declared using "with query".
@@ -87,7 +91,7 @@ class Query internal constructor(
                 // Encoding carries a String (see Sample.fromParts).
                 encId?.let { Encoding(it, encSchema?.toString(Charsets.UTF_8)) },
                 attachH?.let { ZBytes.fromHandle(it) },
-                io.zenoh.jni.query.ReplyKeyExpr.fromInt(acceptsRepliesInt).toPublic(),
+                io.zenoh.jni.query.ReplyKeyExpr.fromWire(acceptsRepliesInt).toPublic(),
                 zq
             )
         }
@@ -109,7 +113,7 @@ class Query internal constructor(
         q.replySuccess(
             keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
             payload.into().bytes,
-            enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle,
+            true, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
             options.timeStamp?.toJni(),
             options.attachment?.into()?.bytes,
             options.express,
@@ -167,7 +171,11 @@ class Query internal constructor(
     fun replyErr(message: IntoZBytes, options: ReplyErrOptions = ReplyErrOptions()) {
         val q = zQuery ?: throw ZError("Query is invalid")
         val enc = options.encoding
-        q.replyError(message.into().bytes, enc.jniSel, enc.jniId, enc.jniSchema, enc.jniHandle, throwZError0, throwZError)
+        q.replyError(
+            message.into().bytes,
+            true, enc.jniSel, enc.jniId ?: 0, enc.jniSchema, enc.jniHandle,
+            throwZError0, throwZError
+        )
         q.close()
         zQuery = null
     }
