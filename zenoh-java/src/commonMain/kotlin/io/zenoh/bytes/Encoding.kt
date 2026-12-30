@@ -160,12 +160,10 @@ class Encoding internal constructor(
     override fun hashCode(): Int = 31 * id + (schema?.hashCode() ?: 0)
 }
 
-// The four slots of the generated encoding selector block (`encodingSel,
-// encoding00, encoding01, encoding1`), computed from one optional [Encoding]
-// in a single expression per slot so every send call site stays one flat call
-// with zero extra JNI crossings: absent -> -1, handle-owning -> the bare
-// handle (arm 1), value-only -> (id, schema) built Rust-side inside the same
-// call (arm 0).
+// The generated encoding selector takes a presence flag followed by the
+// variant, id, schema and handle. For a present encoding, pass the bare handle
+// (arm 1) or let Rust build the value from its id and schema (arm 0). The
+// generated wrapper ignores the variant and value slots for absent encodings.
 
 internal val Encoding?.jniSel: Int
     get() = when {

@@ -138,6 +138,10 @@ commit is the pin; the rest of the lockfile is a by-product.
 
 ## Moving the pin by hand
 
+This fork pins the reviewed JNI revision in `Cargo.toml` with `rev`. Moving that
+pin requires changing the manifest and resolving `Cargo.lock` again. The
+branch-tracking workflow below applies when the manifest uses `branch` instead.
+
 Normally you don't — the bot's pull request does. When you need to, for example
 to test against an unreleased zenoh-flat-jni change:
 
@@ -146,10 +150,9 @@ cargo update -p zenoh-flat-jni                 # to zenoh-flat-jni's main tip
 cargo update -p zenoh-flat-jni --precise <sha> # to one specific commit
 ```
 
-Commit the resulting `Cargo.lock`. Do not add `rev = "…"` to `Cargo.toml`: that
-freezes resolution at a commit, so the sync can no longer move the pin and the
-bot goes silent. (The other way to defeat it — committing the `path = "…"` form —
-is covered above.)
+Commit the resulting `Cargo.lock`. Keep the manifest on `branch` when the bot
+should continue moving the pin. A `rev` freezes resolution at a commit, and
+`path` bypasses Git resolution.
 
 ## What publishing uses
 
@@ -174,7 +177,7 @@ Cargo.lock pin ──> build zenoh-flat-jni from that commit
                    publish zenoh-java:<version>-SNAPSHOT
 ```
 
-So on `main`, the pin drives the publication as well as the tests, and
+So on `main`, the pinned repository and commit drive the publication as well as the tests, and
 `gradle.properties` names our own copy rather than a zenoh-flat-jni release.
 The mechanics — the qualifier, the commit stamp that decides whether the copy
 needs rebuilding, what the pairing does and does not guarantee — are in

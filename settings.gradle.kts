@@ -42,7 +42,14 @@ include(":examples")
 //
 // A `path = "…"` in Cargo.toml is honoured with or without the property - it is
 // a deliberate local edit, and Cargo would honour it too.
-val flatJniRepository = "https://github.com/eclipse-zenoh/zenoh-flat-jni.git"
+// The supported Cargo dependency form is a single-line inline table.
+val cargoToml = File(settingsDir, "Cargo.toml")
+val flatJniDependency = cargoToml.takeIf { it.isFile }?.readText()
+    ?.let { Regex("""^\s*zenoh-flat-jni\s*=\s*\{([^}\n]*)}""", RegexOption.MULTILINE).find(it) }
+    ?.groupValues?.get(1)
+
+fun flatJniDependencyValue(key: String): String? =
+    flatJniDependency?.let { Regex("""\b${key}\s*=\s*"([^"]+)"""").find(it) }?.groupValues?.get(1)
 
 fun run(command: String, dir: File, vararg args: String): String {
     val process = ProcessBuilder(listOf(command, *args))
@@ -73,16 +80,13 @@ fun checkoutPinned(commit: String, into: File): File {
     into.mkdirs()
     if (!File(into, ".git").isDirectory) git(into, "init", "--quiet")
     println("Fetching zenoh-flat-jni $commit into $into")
-    git(into, "fetch", "--depth", "1", "--quiet", flatJniRepository, commit)
+    val repository = checkNotNull(flatJniDependencyValue("git")) {
+        "Cargo.toml declares no git URL for zenoh-flat-jni"
+    }
+    git(into, "fetch", "--depth", "1", "--quiet", repository, commit)
     git(into, "checkout", "--quiet", "--detach", "FETCH_HEAD")
     return into
 }
-
-/** The `path = "…"` of a zenoh-flat-jni dependency written as a single-line inline table. */
-fun cargoTomlPath(): String? =
-    File(settingsDir, "Cargo.toml").takeIf { it.isFile }?.readText()
-        ?.let { Regex("""^\s*zenoh-flat-jni\s*=\s*\{[^}\n]*\bpath\s*=\s*"([^"]+)"""", RegexOption.MULTILINE).find(it) }
-        ?.groupValues?.get(1)
 
 /** The commit Cargo.lock pins for the root pin crate; null if there is no lockfile or no entry. */
 fun cargoLockCommit(): String? =
@@ -105,7 +109,7 @@ fun pinnedCommit(): String {
 
 val flatJniSource: File? =
     providers.gradleProperty("localJniDir").orNull?.let { settingsDir.resolve(it) }
-        ?: cargoTomlPath()?.let { settingsDir.resolve(it) }
+        ?: flatJniDependencyValue("path")?.let { settingsDir.resolve(it) }
         ?: if (providers.gradleProperty("useLocalJni").orNull?.toBoolean() == true) {
             val commit = providers.gradleProperty("localJniCommit").orNull?.let { fullCommit(it) }
                 ?: pinnedCommit()

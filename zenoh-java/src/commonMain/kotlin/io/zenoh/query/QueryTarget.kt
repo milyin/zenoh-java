@@ -34,8 +34,8 @@ enum class QueryTarget {
 }
 
 internal fun QueryTarget.toFlat(): io.zenoh.jni.query.QueryTarget = when (this) {
-    QueryTarget.BEST_MATCHING -> io.zenoh.jni.query.QueryTarget.BEST_MATCHING
-    QueryTarget.ALL -> io.zenoh.jni.query.QueryTarget.ALL
-    QueryTarget.ALL_COMPLETE -> io.zenoh.jni.query.QueryTarget.ALL_COMPLETE
+    QueryTarget.BEST_MATCHING -> io.zenoh.jni.query.QueryTarget.BestMatching
+    QueryTarget.ALL -> io.zenoh.jni.query.QueryTarget.All
+    QueryTarget.ALL_COMPLETE -> io.zenoh.jni.query.QueryTarget.AllComplete
 }
 

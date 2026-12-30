@@ -20,10 +20,10 @@ package io.zenoh.keyexpr
  * Note that [EQUALS] implies [INCLUDES], which itself implies [INTERSECTS].
  */
 enum class SetIntersectionLevel(internal val jni: io.zenoh.jni.keyexpr.SetIntersectionLevel) {
-    DISJOINT(io.zenoh.jni.keyexpr.SetIntersectionLevel.DISJOINT),
-    INTERSECTS(io.zenoh.jni.keyexpr.SetIntersectionLevel.INTERSECTS),
-    INCLUDES(io.zenoh.jni.keyexpr.SetIntersectionLevel.INCLUDES),
-    EQUALS(io.zenoh.jni.keyexpr.SetIntersectionLevel.EQUALS);
+    DISJOINT(io.zenoh.jni.keyexpr.SetIntersectionLevel.Disjoint),
+    INTERSECTS(io.zenoh.jni.keyexpr.SetIntersectionLevel.Intersects),
+    INCLUDES(io.zenoh.jni.keyexpr.SetIntersectionLevel.Includes),
+    EQUALS(io.zenoh.jni.keyexpr.SetIntersectionLevel.Equals);
 
     companion object {
         internal fun fromJni(jni: io.zenoh.jni.keyexpr.SetIntersectionLevel): SetIntersectionLevel =

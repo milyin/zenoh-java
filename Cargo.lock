@@ -1373,12 +1373,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00af7901ba50898c9e545c24d5c580c96a982298134e8037d8978b6594782c07"
 
 [[package]]
-name = "kotlin-codegen"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5bba9922acc37e9f38dce99ed966c2777c09a458566b75932bdcf2a1717b46b1"
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1922,8 +1916,7 @@ dependencies = [
 [[package]]
 name = "prebindgen"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49957c13e4915599711d3f1551a21a4fb41b5180e9b9af5382c40995378db9c1"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
  "if_rust_version",
  "itertools",
@@ -1940,10 +1933,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "prebindgen-conversions"
+version = "0.5.1"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
+dependencies = [
+ "prebindgen-flat",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "prebindgen-declarations"
+version = "0.5.1"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
+dependencies = [
+ "prebindgen-conversions",
+ "prebindgen-flat",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "prebindgen-flat"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d5b0f89381b281ba0cbc335321b696fa988219e636701788d4f054e7991b8f8"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
  "prebindgen",
  "proc-macro2",
@@ -1954,33 +1970,32 @@ dependencies = [
 [[package]]
 name = "prebindgen-jni"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9566daa990cd9c165bb2405939bb2972123340c47f71e1f4aa2a38b17d154d85"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
- "jni 0.21.1",
- "kotlin-codegen",
  "prebindgen",
- "prebindgen-jni-runtime",
- "prebindgen-registry",
+ "prebindgen-conversions",
+ "prebindgen-declarations",
+ "prebindgen-flat",
+ "prebindgen-reprc",
  "proc-macro2",
  "quote",
+ "regex",
  "syn 2.0.119",
 ]
 
 [[package]]
 name = "prebindgen-jni-runtime"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a86b2543b279a33a0b2b947e973e55aaf8b9ac948d19095c2641938be5db14fd"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
  "jni 0.21.1",
+ "prebindgen-runtime",
 ]
 
 [[package]]
 name = "prebindgen-proc-macro"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "031bbf398c31f9a0acf400040aa92379272ac9cea40aff736a8cfde9c6c10b5c"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
  "prebindgen",
  "proc-macro2",
@@ -1992,18 +2007,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "prebindgen-registry"
+name = "prebindgen-reprc"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "241d1dacee3067d8838bfcb7b5a65bce72afac0488b486b64b2447335d42f1aa"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
 dependencies = [
- "itertools",
- "prebindgen",
- "prebindgen-flat",
- "prettyplease",
  "proc-macro2",
  "quote",
+ "serde",
+ "serde_json",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "prebindgen-runtime"
+version = "0.5.1"
+source = "git+https://github.com/milyin/prebindgen.git?rev=fbf8ec9128ec2f337bfc82af38f83520b9741981#fbf8ec9128ec2f337bfc82af38f83520b9741981"
+dependencies = [
+ "tracing",
 ]
 
 [[package]]
@@ -4003,7 +4023,7 @@ dependencies = [
 [[package]]
 name = "zenoh-flat"
 version = "1.10.2"
-source = "git+https://github.com/eclipse-zenoh/zenoh-flat.git?branch=main#5a0e0ee06eab5e1633fa8489199d7ca03cb0de1c"
+source = "git+https://github.com/milyin/zenoh-flat.git?rev=2681106d268f19e31cc8f6f49db30cb4e450bdcb#2681106d268f19e31cc8f6f49db30cb4e450bdcb"
 dependencies = [
  "android-logd-logger",
  "prebindgen",
@@ -4017,13 +4037,14 @@ dependencies = [
 [[package]]
 name = "zenoh-flat-jni"
 version = "1.10.2"
-source = "git+https://github.com/eclipse-zenoh/zenoh-flat-jni.git?branch=main#a6aeb3b3559b40dbb4de644f525920230e8771c2"
+source = "git+https://github.com/milyin/zenoh-flat-jni.git?rev=3e762cf449b43622df5c0176b4880e1c3eb27eda#3e762cf449b43622df5c0176b4880e1c3eb27eda"
 dependencies = [
  "jni 0.21.1",
  "konst 0.3.17",
+ "prebindgen-declarations",
  "prebindgen-jni",
  "prebindgen-jni-runtime",
- "prebindgen-registry",
+ "prebindgen-runtime",
  "syn 2.0.119",
  "tracing",
  "zenoh",

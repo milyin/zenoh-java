@@ -35,15 +35,16 @@ import io.zenoh.scouting.Hello
  * SDK object graph is built from them via [Sample.fromParts] /
  * [Query.fromParts] / the [Hello] constructor. A `Query` additionally delivers
  * its owned handle as the final leaf so the [Query] can reply. A `Reply` is a
- * sum type decomposed as a product: both arms' leaves are always in the
- * signature and the not-taken arm's are null — `isOk` discriminates.
+ * sum type decomposed as a product: both arms' leaves and their presence
+ * flags are always in the signature, and `isOk` selects the active arm.
  */
 
 internal fun sampleCallbackOf(
     f: (Sample) -> Unit
 ): io.zenoh.jni.sample.SampleCallback =
-    io.zenoh.jni.sample.SampleCallback { keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo ->
-        f(Sample.fromParts(keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo))
+    io.zenoh.jni.sample.SampleCallback { keStr, payloadH, encId, encSchema, kind, timestamp, express, priority, congestion, attachH, reliability, sourceInfo ->
+        f(Sample.fromParts(keStr, payloadH, encId, encSchema, kind.wireValue, timestamp, express,
+            priority.wireValue, congestion.wireValue, attachH, reliability.wireValue, sourceInfo))
     }
 
 @OptIn(Unstable::class)
@@ -59,7 +60,7 @@ internal fun sampleMissCallbackOf(f: (Miss) -> Unit): io.zenoh.jni.pubsub.MissCa
 internal fun queryCallbackOf(
     f: (Query) -> Unit
 ): io.zenoh.jni.query.QueryCallback =
-    io.zenoh.jni.query.QueryCallback { keStr, parameters, payloadH, encId, encSchema, attachH, acceptsReplies, zq ->
+    io.zenoh.jni.query.QueryCallback { keStr, parameters, payloadH, hasEncoding, encId, encSchema, attachH, acceptsReplies, zq ->
         // The decomposed leaves — including the key-expr string and
         // the owned `zq` query handle — are folded into the SDK [Query]. Unlike
         // the decomposed read-only types (Sample/Hello), the query OWNS `zq` and
@@ -68,7 +69,8 @@ internal fun queryCallbackOf(
         // is dropped when it is replied to (see [Query.reply]) or when [Query] is
         // closed — that drop is what finalizes the querier's get.
         val query = try {
-            Query.fromParts(keStr, parameters, payloadH, encId, encSchema, attachH, acceptsReplies, zq)
+            Query.fromParts(keStr, parameters, payloadH, if (hasEncoding) encId else null,
+                encSchema, attachH, acceptsReplies.wireValue, zq)
         } catch (t: Throwable) {
             // Defense in depth: the leaves carry remote (attacker-controlled)
             // data, and fromParts must be total on it — but if decomposition
@@ -87,7 +89,7 @@ internal fun queryCallbackOf(
 internal fun replyCallbackOf(
     f: (Reply) -> Unit
 ): io.zenoh.jni.query.ReplyCallback =
-    io.zenoh.jni.query.ReplyCallback { replier, isOk, keStr, payloadH, encId, encSchema, kindInt, timestamp, express, prioInt, ccInt, attachH, reliabilityInt, sourceInfo, errPayloadH, errEncId, errEncSchema ->
+    io.zenoh.jni.query.ReplyCallback { replier, isOk, _, keStr, payloadH, encId, encSchema, kind, timestamp, express, priority, congestion, attachH, reliability, sourceInfo, _, errPayloadH, errEncId, errEncSchema ->
         // The replier's id arrives as one whole `EntityGlobalId` value rather
         // than as a (zid, eid) pair, so its optionality is the value's own.
         val replierId = replier?.let { EntityGlobalId(ZenohId(it.zid), it.eid.toUInt()) }
@@ -95,7 +97,8 @@ internal fun replyCallbackOf(
             if (isOk) {
                 Reply.Success(
                     replierId,
-                    Sample.fromParts(keStr!!, payloadH!!, encId!!, encSchema, kindInt!!, timestamp, express!!, prioInt!!, ccInt!!, attachH, reliabilityInt!!, sourceInfo)
+                    Sample.fromParts(keStr!!, payloadH!!, encId!!, encSchema, kind!!.wireValue, timestamp,
+                        express!!, priority!!.wireValue, congestion!!.wireValue, attachH, reliability!!.wireValue, sourceInfo)
                 )
             } else {
                 Reply.Error(
@@ -110,6 +113,6 @@ internal fun replyCallbackOf(
 internal fun helloCallbackOf(
     f: (Hello) -> Unit
 ): io.zenoh.jni.scouting.HelloCallback =
-    io.zenoh.jni.scouting.HelloCallback { whatamiInt, zid, locators ->
-        f(Hello(WhatAmI.fromJni(io.zenoh.jni.config.WhatAmI.fromInt(whatamiInt)), ZenohId(zid), locators))
+    io.zenoh.jni.scouting.HelloCallback { whatAmI, zid, locators ->
+        f(Hello(WhatAmI.fromJni(whatAmI), ZenohId(zid), locators))
     }
